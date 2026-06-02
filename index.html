@@ -6,77 +6,196 @@
     <title>Alcohol Tracking Calendar</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 40px; background-color: #f4f7f6; color: #333; }
-        .container, .calendar-container, .dashboard-container, .manage-container { max-width: 500px; margin: 0 auto 30px auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
-        h2, h3 { margin-top: 0; color: #2c3e50; text-align: center; }
+        :root {
+            --lime: #E6F037;
+            --amber: #F5B03B;
+            --stone: #E8E3D5;
+            --red: #E6404B;
+            --ink: #242629;
+            --muted: #66645d;
+            --panel: #fffdf6;
+            --line: rgba(36, 38, 41, 0.14);
+            --shadow: 0 18px 45px rgba(36, 38, 41, 0.12);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            min-height: 100vh;
+            background:
+                linear-gradient(135deg, rgba(230, 240, 55, 0.26), transparent 30%),
+                linear-gradient(315deg, rgba(230, 64, 75, 0.16), transparent 28%),
+                var(--stone);
+            color: var(--ink);
+            padding: 32px 18px;
+        }
+
+        .container, .calendar-container, .dashboard-container, .manage-container {
+            max-width: 560px;
+            margin: 0 auto 24px auto;
+            background: rgba(255, 253, 246, 0.94);
+            padding: 28px;
+            border-radius: 8px;
+            border: 1px solid rgba(36, 38, 41, 0.12);
+            box-shadow: var(--shadow);
+        }
+
+        .container {
+            border-top: 10px solid var(--lime);
+        }
+
+        .calendar-container {
+            border-top: 10px solid var(--amber);
+        }
+
+        .dashboard-container {
+            border-top: 10px solid var(--red);
+        }
+
+        .manage-container {
+            border-top: 10px solid var(--ink);
+        }
+
+        h2, h3 {
+            margin-top: 0;
+            color: var(--ink);
+            text-align: center;
+            letter-spacing: 0;
+        }
         
         .form-group { margin-bottom: 20px; }
-        label { display: block; margin-bottom: 8px; font-weight: 600; font-size: 14px; }
-        input, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; font-size: 15px; }
+        label { display: block; margin-bottom: 8px; font-weight: 700; font-size: 13px; color: var(--ink); }
+        input, select {
+            width: 100%;
+            padding: 12px 13px;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: #fffefa;
+            color: var(--ink);
+            font-size: 15px;
+            outline: none;
+            transition: border-color 0.18s, box-shadow 0.18s, background-color 0.18s;
+        }
+
+        input:focus, select:focus {
+            border-color: var(--amber);
+            box-shadow: 0 0 0 4px rgba(245, 176, 59, 0.22);
+            background: #fff;
+        }
         
         .status-group { display: flex; gap: 10px; margin-top: 5px; }
-        .status-btn { flex: 1; text-align: center; padding: 12px; border: 2px solid #ddd; border-radius: 8px; cursor: pointer; font-weight: bold; transition: all 0.2s; }
+        .status-btn {
+            flex: 1;
+            text-align: center;
+            padding: 12px;
+            border: 2px solid var(--line);
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 800;
+            transition: transform 0.18s, border-color 0.18s, background-color 0.18s, color 0.18s;
+            background: #fffefa;
+        }
+
+        .status-btn:hover {
+            transform: translateY(-1px);
+            border-color: rgba(36, 38, 41, 0.28);
+        }
         
         .status-group input { display: none; }
-        #status-dry:checked + label { background-color: #2ecc71; color: white; border-color: #2ecc71; }
-        #status-tipsy:checked + label { background-color: #f1c40f; color: white; border-color: #f1c40f; }
-        #status-hammered:checked + label { background-color: #e74c3c; color: white; border-color: #e74c3c; }
+        #status-dry:checked + label { background-color: var(--lime); color: var(--ink) !important; border-color: var(--lime); }
+        #status-tipsy:checked + label { background-color: var(--amber); color: var(--ink) !important; border-color: var(--amber); }
+        #status-hammered:checked + label { background-color: var(--red); color: white !important; border-color: var(--red); }
 
-        .drink-details { background: #f9f9f9; padding: 15px; border-radius: 8px; border-left: 4px solid #3498db; margin-top: 15px; }
+        .drink-details { background: rgba(232, 227, 213, 0.55); padding: 18px; border-radius: 8px; border-left: 5px solid var(--amber); margin-top: 15px; }
         
-        .submit-btn { width: 100%; background-color: #3498db; color: white; border: none; padding: 12px; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: bold; margin-top: 15px; }
-        .submit-btn:hover { background-color: #2980b9; }
+        .submit-btn {
+            width: 100%;
+            background-color: var(--ink);
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 800;
+            margin-top: 15px;
+            transition: background-color 0.18s, transform 0.18s, box-shadow 0.18s;
+            box-shadow: 0 10px 22px rgba(36, 38, 41, 0.18);
+        }
+
+        .submit-btn:hover {
+            background-color: var(--red);
+            transform: translateY(-1px);
+            box-shadow: 0 14px 28px rgba(230, 64, 75, 0.22);
+        }
         
-        .alert-box { margin-top: 20px; padding: 12px; border-radius: 6px; display: none; text-align: center; font-weight: 600; }
-        .success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .alert-box { margin-top: 20px; padding: 12px; border-radius: 8px; display: none; text-align: center; font-weight: 700; }
+        .success { background-color: rgba(230, 240, 55, 0.34); color: var(--ink); border: 1px solid rgba(36, 38, 41, 0.16); }
 
         /* --- CALENDAR HEATMAP --- */
-        .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-        .month-btn { background: #e2e8f0; border: none; color: #4a5568; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 14px; }
-        #monthYearLabel { font-weight: bold; font-size: 18px; color: #2c3e50; }
-        .weekdays { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-weight: 600; font-size: 12px; color: #7f8c8d; margin-bottom: 10px; }
+        .calendar-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 20px; }
+        .month-btn { background: var(--ink); border: none; color: white; padding: 9px 14px; border-radius: 8px; cursor: pointer; font-weight: 800; font-size: 13px; transition: background-color 0.18s, transform 0.18s; }
+        .month-btn:hover { background: var(--red); transform: translateY(-1px); }
+        #monthYearLabel { font-weight: 900; font-size: 18px; color: var(--ink); text-align: center; }
+        .weekdays { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-weight: 800; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
         .days-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; text-align: center; }
-        .day-square { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 6px; font-size: 14px; font-weight: 600; background-color: #ecf0f1; border: 1px solid #e2e8f0; color: #2c3e50; position: relative; cursor: pointer; }
+        .day-square { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 8px; font-size: 14px; font-weight: 800; background-color: rgba(232, 227, 213, 0.72); border: 1px solid var(--line); color: var(--ink); position: relative; cursor: pointer; transition: transform 0.18s, box-shadow 0.18s, border-color 0.18s; }
+        .day-square:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(36, 38, 41, 0.14); border-color: rgba(36, 38, 41, 0.26); }
         .empty-square { aspect-ratio: 1; }
 
-        .bg-Dry { background-color: #2ecc71 !important; color: white; border-color: #27ae60; }
-        .bg-Tipsy { background-color: #f1c40f !important; color: white; border-color: #f39c12; }
-        .bg-Hammered { background-color: #e74c3c !important; color: white; border-color: #c0392b; }
+        .bg-Dry { background-color: var(--lime) !important; color: var(--ink); border-color: rgba(36, 38, 41, 0.16); }
+        .bg-Tipsy { background-color: var(--amber) !important; color: var(--ink); border-color: rgba(36, 38, 41, 0.16); }
+        .bg-Hammered { background-color: var(--red) !important; color: white; border-color: rgba(36, 38, 41, 0.16); }
 
-        .day-square .tooltip { visibility: hidden; width: 150px; background-color: #2c3e50; color: #fff; text-align: center; border-radius: 6px; padding: 8px; position: absolute; z-index: 10; bottom: 125%; left: 50%; transform: translateX(-50%); opacity: 0; transition: opacity 0.2s; font-size: 11px; font-weight: normal; line-height: 1.4; pointer-events: none; }
-        .day-square .tooltip::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -5px; border-width: 5px; border-style: solid; border-color: #2c3e50 transparent transparent transparent; }
+        .day-square .tooltip { visibility: hidden; width: 156px; background-color: var(--ink); color: #fff; text-align: center; border-radius: 8px; padding: 9px; position: absolute; z-index: 10; bottom: 125%; left: 50%; transform: translateX(-50%); opacity: 0; transition: opacity 0.2s; font-size: 11px; font-weight: 600; line-height: 1.4; pointer-events: none; box-shadow: 0 8px 22px rgba(36, 38, 41, 0.22); }
+        .day-square .tooltip::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -5px; border-width: 5px; border-style: solid; border-color: var(--ink) transparent transparent transparent; }
         .day-square:hover .tooltip { visibility: visible; opacity: 1; }
 
         /* --- DASHBOARD STYLING --- */
         .stats-grid { display: flex; gap: 15px; margin-bottom: 20px; }
-        .stat-card { flex: 1; background: #f8fafc; padding: 15px; border-radius: 8px; text-align: center; border: 1px solid #e2e8f0; }
-        .stat-number { font-size: 22px; font-weight: bold; color: #3498db; margin-top: 5px; }
-        .stat-number.cost { color: #e74c3c; }
+        .stat-card { flex: 1; background: #fffefa; padding: 16px; border-radius: 8px; text-align: center; border: 1px solid var(--line); box-shadow: 0 8px 18px rgba(36, 38, 41, 0.06); }
+        .stat-number { font-size: 24px; font-weight: 900; color: var(--ink); margin-top: 5px; }
+        .stat-number.cost { color: var(--red); }
         .chart-box { margin-bottom: 30px; }
-        #dashboardTitle { font-weight: bold; color: #2c3e50; text-align: center; margin-bottom: 5px; }
+        #dashboardTitle { font-weight: 900; color: var(--ink); text-align: center; margin-bottom: 5px; }
 
         /* NEW INSIGHTS BOX PANEL STYLES */
-        .insights-box { background: #e0f2fe; border-left: 4px solid #0284c7; padding: 15px; border-radius: 8px; margin-bottom: 25px; font-size: 14px; }
-        .insights-title { font-weight: bold; color: #0369a1; margin-bottom: 5px; display: flex; align-items: center; gap: 5px; }
-        .streak-badge { display: inline-block; background: #0c4a6e; color: white; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; margin-left: 5px; }
+        .insights-box { background: rgba(230, 240, 55, 0.22); border-left: 5px solid var(--lime); padding: 16px; border-radius: 8px; margin-bottom: 25px; font-size: 14px; }
+        .insights-title { font-weight: 900; color: var(--ink); margin-bottom: 5px; display: flex; align-items: center; gap: 5px; }
+        .streak-badge { display: inline-block; background: var(--ink); color: white; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; margin-left: 5px; }
 
         /* --- HISTORY MANAGEMENT PANEL --- */
-        .record-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; border-bottom: 1px solid #e2e8f0; font-size: 14px; }
+        .record-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px; border-bottom: 1px solid var(--line); font-size: 14px; }
         .record-item:last-child { border-bottom: none; }
         .record-info { display: flex; flex-direction: column; gap: 2px; }
-        .record-date { font-weight: bold; color: #2c3e50; }
-        .record-details-text { color: #7f8c8d; }
+        .record-date { font-weight: 900; color: var(--ink); }
+        .record-details-text { color: var(--muted); }
         .action-btns { display: flex; gap: 5px; }
-        .action-btn { border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; }
-        .edit-btn { background-color: #e2e8f0; color: #4a5568; }
-        .delete-btn { background-color: #fde8e8; color: #e74c3c; }
-        .no-records { text-align: center; color: #94a3b8; padding: 15px; font-size: 14px; }
+        .action-btn { border: none; padding: 7px 10px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 800; transition: transform 0.18s, opacity 0.18s; }
+        .action-btn:hover { transform: translateY(-1px); opacity: 0.9; }
+        .edit-btn { background-color: var(--amber); color: var(--ink); }
+        .delete-btn { background-color: var(--red); color: white; }
+        .no-records { text-align: center; color: var(--muted); padding: 15px; font-size: 14px; }
+
+        @media (max-width: 560px) {
+            body { padding: 18px 12px; }
+            .container, .calendar-container, .dashboard-container, .manage-container { padding: 20px; }
+            .calendar-header { align-items: stretch; }
+            .month-btn { padding: 9px 10px; font-size: 12px; }
+            .days-grid { gap: 6px; }
+            .stats-grid, .status-group { gap: 8px; }
+            .record-item { align-items: flex-start; flex-direction: column; }
+            .action-btns { width: 100%; }
+            .action-btn { flex: 1; }
+        }
     </style>
 </head>
 <body>
 
     <div class="container">
-        <h2>Drink Today? 📝</h2>
+        <h2>Drink Today? 🍺</h2>
         <form id="loggingForm">
             <div class="form-group">
                 <label for="logDate">Date</label>
