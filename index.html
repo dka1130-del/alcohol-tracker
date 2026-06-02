@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alcohol Tracking Calendar</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 40px; background-color: #f4f7f6; color: #333; }
+        .container, .calendar-container, .dashboard-container, .manage-container { max-width: 500px; margin: 0 auto 30px auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        h2, h3 { margin-top: 0; color: #2c3e50; text-align: center; }
+        
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 8px; font-weight: 600; font-size: 14px; }
+        input, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; font-size: 15px; }
+        
+        .status-group { display: flex; gap: 10px; margin-top: 5px; }
+        .status-btn { flex: 1; text-align: center; padding: 12px; border: 2px solid #ddd; border-radius: 8px; cursor: pointer; font-weight: bold; transition: all 0.2s; }
+        
+        .status-group input { display: none; }
+        #status-dry:checked + label { background-color: #2ecc71; color: white; border-color: #2ecc71; }
+        #status-tipsy:checked + label { background-color: #f1c40f; color: white; border-color: #f1c40f; }
+        #status-hammered:checked + label { background-color: #e74c3c; color: white; border-color: #e74c3c; }
+
+        .drink-details { background: #f9f9f9; padding: 15px; border-radius: 8px; border-left: 4px solid #3498db; margin-top: 15px; }
+        
+        .submit-btn { width: 100%; background-color: #3498db; color: white; border: none; padding: 12px; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: bold; margin-top: 15px; }
+        .submit-btn:hover { background-color: #2980b9; }
+        
+        .alert-box { margin-top: 20px; padding: 12px; border-radius: 6px; display: none; text-align: center; font-weight: 600; }
+        .success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+
+        /* --- CALENDAR HEATMAP --- */
+        .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .month-btn { background: #e2e8f0; border: none; color: #4a5568; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 14px; }
+        #monthYearLabel { font-weight: bold; font-size: 18px; color: #2c3e50; }
+        .weekdays { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-weight: 600; font-size: 12px; color: #7f8c8d; margin-bottom: 10px; }
+        .days-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; text-align: center; }
+        .day-square { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 6px; font-size: 14px; font-weight: 600; background-color: #ecf0f1; border: 1px solid #e2e8f0; color: #2c3e50; position: relative; cursor: pointer; }
+        .empty-square { aspect-ratio: 1; }
+
+        .bg-Dry { background-color: #2ecc71 !important; color: white; border-color: #27ae60; }
+        .bg-Tipsy { background-color: #f1c40f !important; color: white; border-color: #f39c12; }
+        .bg-Hammered { background-color: #e74c3c !important; color: white; border-color: #c0392b; }
+
+        .day-square .tooltip { visibility: hidden; width: 150px; background-color: #2c3e50; color: #fff; text-align: center; border-radius: 6px; padding: 8px; position: absolute; z-index: 10; bottom: 125%; left: 50%; transform: translateX(-50%); opacity: 0; transition: opacity 0.2s; font-size: 11px; font-weight: normal; line-height: 1.4; pointer-events: none; }
+        .day-square .tooltip::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -5px; border-width: 5px; border-style: solid; border-color: #2c3e50 transparent transparent transparent; }
+        .day-square:hover .tooltip { visibility: visible; opacity: 1; }
+
+        /* --- DASHBOARD STYLING --- */
+        .stats-grid { display: flex; gap: 15px; margin-bottom: 20px; }
+        .stat-card { flex: 1; background: #f8fafc; padding: 15px; border-radius: 8px; text-align: center; border: 1px solid #e2e8f0; }
+        .stat-number { font-size: 22px; font-weight: bold; color: #3498db; margin-top: 5px; }
+        .stat-number.cost { color: #e74c3c; }
+        .chart-box { margin-bottom: 30px; }
+        #dashboardTitle { font-weight: bold; color: #2c3e50; text-align: center; margin-bottom: 5px; }
+
+        /* NEW INSIGHTS BOX PANEL STYLES */
+        .insights-box { background: #e0f2fe; border-left: 4px solid #0284c7; padding: 15px; border-radius: 8px; margin-bottom: 25px; font-size: 14px; }
+        .insights-title { font-weight: bold; color: #0369a1; margin-bottom: 5px; display: flex; align-items: center; gap: 5px; }
+        .streak-badge { display: inline-block; background: #0c4a6e; color: white; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; margin-left: 5px; }
+
+        /* --- HISTORY MANAGEMENT PANEL --- */
+        .record-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; border-bottom: 1px solid #e2e8f0; font-size: 14px; }
+        .record-item:last-child { border-bottom: none; }
+        .record-info { display: flex; flex-direction: column; gap: 2px; }
+        .record-date { font-weight: bold; color: #2c3e50; }
+        .record-details-text { color: #7f8c8d; }
+        .action-btns { display: flex; gap: 5px; }
+        .action-btn { border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; }
+        .edit-btn { background-color: #e2e8f0; color: #4a5568; }
+        .delete-btn { background-color: #fde8e8; color: #e74c3c; }
+        .no-records { text-align: center; color: #94a3b8; padding: 15px; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2>Drink Today? 📝</h2>
+        <form id="loggingForm">
+            <div class="form-group">
+                <label for="logDate">Date</label>
+                <input type="date" id="logDate" required>
+            </div>
+            <div class="form-group">
+                <label>Daily Status</label>
+                <div class="status-group">
+                    <input type="radio" id="status-dry" name="dailyStatus" value="Dry" checked>
+                    <label for="status-dry" class="status-btn" style="color: #2ecc71;">Dry</label>
+                    <input type="radio" id="status-tipsy" name="dailyStatus" value="Tipsy">
+                    <label for="status-tipsy" class="status-btn" style="color: #f39c12;">Tipsy</label>
+                    <input type="radio" id="status-hammered" name="dailyStatus" value="Hammered">
+                    <label for="status-hammered" class="status-btn" style="color: #e74c3c;">Hammered</label>
+                </div>
+            </div>
+            
+            <div id="drinkDetailsSection" class="drink-details" style="display: none;">
+                <div class="form-group">
+                    <label for="drinkType">What did you drink?</label>
+                    <select id="drinkType">
+                        <option value="beer">beer</option>
+                        <option value="サワー">サワー</option>
+                        <option value="ハイボール">ハイボール</option>
+                        <option value="酎ハイ">酎ハイ</option>
+                        <option value="wine">wine</option>
+                    </select>
+                </div>
+                
+                <div style="display: flex; gap: 10px;">
+                    <div class="form-group" style="flex: 2;">
+                        <label for="drinkAmount">How much?</label>
+                        <input type="number" id="drinkAmount" min="0" step="0.5" placeholder="0" value="1">
+                    </div>
+                    <div class="form-group" style="flex: 1;">
+                        <label for="drinkUnit">Unit</label>
+                        <select id="drinkUnit">
+                            <option value="can">can</option>
+                            <option value="mug">mug</option>
+                            <option value="glass">glass</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="drinkCost">Total Cost (Japanese Yen)</label>
+                    <input type="number" id="drinkCost" min="0" step="10" placeholder="e.g., 350" value="0">
+                </div>
+            </div>
+            
+            <button type="submit" class="submit-btn" id="submitFormBtn">Record Log</button>
+        </form>
+        <div id="alertBox" class="alert-box success"></div>
+    </div>
+
+    <div class="calendar-container">
+        <div class="calendar-header">
+            <button class="month-btn" id="prevMonthBtn">◀ Last Month</button>
+            <span id="monthYearLabel"></span>
+            <button class="month-btn" id="nextMonthBtn">Next Month ▶</button>
+        </div>
+        <div class="weekdays">
+            <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+        </div>
+        <div id="daysGrid" class="days-grid"></div>
+    </div>
+
+    <div class="dashboard-container">
+        <h3 id="dashboardTitle">Analytics Dashboard 📊</h3>
+        <hr style="border: 0; height: 1px; background: #e2e8f0; margin-bottom: 20px;">
+        
+        <div class="insights-box">
+            <div class="insights-title">💡 Habit Insights & Streaks</div>
+            <div id="streakReadout" style="margin-bottom: 8px; font-weight: 600; color: #0f172a;">
+                Current Dry Streak: <span id="currentStreak">0 days</span> | Max: <span id="maxStreak">0 days</span>
+            </div>
+            <div id="praiseMessage" style="color: #334155; line-height: 1.4; font-style: italic;">
+                Loading your habits...
+            </div>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <label id="drinksLabel">Drinks this Month</label>
+                <div class="stat-number" id="monthlyCount">0</div>
+            </div>
+            <div class="stat-card">
+                <label id="costLabel">Spent this Month</label>
+                <div class="stat-number cost" id="monthlyCost">¥0</div>
+            </div>
+        </div>
+
+        <div class="chart-box">
+            <label style="text-align: center; margin-bottom: 10px; display: block; font-weight: 600; font-size: 13px;">Weekly Quantities Run Chart</label>
+            <canvas id="lineChart"></canvas>
+        </div>
+
+        <div class="chart-box">
+            <label style="text-align: center; margin-bottom: 10px; display: block; font-weight: 600; font-size: 13px;">Drink Preference Breakdown</label>
+            <canvas id="pieChart"></canvas>
+        </div>
+    </div>
+
+    <div class="manage-container">
+        <h3>History Management Panel ⚙️</h3>
+        <p style="font-size: 12px; color: #64748b; margin-top: -5px; margin-bottom: 15px; text-align: center;">View, correct, or wipe logs from your active calendar month.</p>
+        <hr style="border: 0; height: 1px; background: #e2e8f0; margin-bottom: 15px;">
+        <div id="recordsLogList"></div>
+    </div>
+
+    <script>
+        let currentCalendarDate = new Date();
+        const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        
+        let lineChartInstance = null;
+        let pieChartInstance = null;
+
+        document.getElementById('logDate').value = new Date().toISOString().split('T')[0];
+
+        const drinkSection = document.getElementById('drinkDetailsSection');
+        document.getElementById('status-dry').addEventListener('change', () => drinkSection.style.display = 'none');
+        document.getElementById('status-tipsy').addEventListener('change', () => drinkSection.style.display = 'block');
+        document.getElementById('status-hammered').addEventListener('change', () => drinkSection.style.display = 'block');
+
+        function renderCalendar() {
+            const grid = document.getElementById('daysGrid');
+            grid.innerHTML = ""; 
+            const database = JSON.parse(localStorage.getItem('alcoholCalendarDB')) || {};
+            const year = currentCalendarDate.getFullYear();
+            const month = currentCalendarDate.getMonth(); 
+            
+            document.getElementById('monthYearLabel').textContent = `${monthNames[month]} ${year}`;
+            document.getElementById('dashboardTitle').textContent = `${monthNames[month]} ${year} Analytics 📊`;
+            document.getElementById('drinksLabel').textContent = `Drinks in ${monthNames[month].substring(0,3)}`;
+            document.getElementById('costLabel').textContent = `Spent in ${monthNames[month].substring(0,3)}`;
+
+            const firstDayIndex = new Date(year, month, 1).getDay();
+            const totalDays = new Date(year, month + 1, 0).getDate();
+
+            for (let i = 0; i < firstDayIndex; i++) {
+                const emptySquare = document.createElement('div');
+                emptySquare.className = 'empty-square';
+                grid.appendChild(emptySquare);
+            }
+
+            for (let day = 1; day <= totalDays; day++) {
+                const daySquare = document.createElement('div');
+                daySquare.className = 'day-square';
+                daySquare.textContent = day;
+                const formattedDate = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const tooltip = document.createElement('span');
+                tooltip.className = 'tooltip';
+
+                if (database[formattedDate]) {
+                    const record = database[formattedDate];
+                    daySquare.classList.add(`bg-${record.status}`);
+                    if (record.status === "Dry") {
+                        tooltip.innerHTML = `<strong>${monthNames[month]} ${day}</strong><br>🎉 Dry Day!`;
+                    } else {
+                        let costText = record.cost ? ` (¥${record.cost})` : '';
+                        tooltip.innerHTML = `<strong>${monthNames[month]} ${day}</strong><br>Status: ${record.status}<br>🍻 ${record.amount} ${record.unit} of ${record.type}${costText}`;
+                    }
+                } else {
+                    tooltip.innerHTML = `<strong>${monthNames[month]} ${day}</strong><br>No data logged yet.`;
+                }
+                daySquare.appendChild(tooltip);
+                grid.appendChild(daySquare);
+            }
+            
+            updateDashboardData();
+            calculateStreaksAndInsights(); // Trigger streak algorithm
+            renderManagementPanel(); 
+        }
+
+        // --- NEW ALGORITHM: CALCULATING DRY STREAKS & DYNAMIC INSIGHTS ---
+        function calculateStreaksAndInsights() {
+            const database = JSON.parse(localStorage.getItem('alcoholCalendarDB')) || {};
+            
+            // Get all unique dates logged in chronological order
+            const sortedDates = Object.keys(database).sort();
+            
+            let maxStreak = 0;
+            let currentStreak = 0;
+            
+            // Compute streaks by looking at sorted entry sequences
+            sortedDates.forEach(dateStr => {
+                if (database[dateStr].status === "Dry") {
+                    currentStreak++;
+                    if (currentStreak > maxStreak) {
+                        maxStreak = currentStreak;
+                    }
+                } else {
+                    currentStreak = 0; // Reset streak if they drank
+                }
+            });
+
+            // Display numbers on screen
+            document.getElementById('currentStreak').textContent = `${currentStreak} day${currentStreak === 1 ? '' : 's'}`;
+            document.getElementById('maxStreak').textContent = `${maxStreak} day${maxStreak === 1 ? '' : 's'}`;
+
+            // Generate smart feedback tips based on totals
+            const viewYear = currentCalendarDate.getFullYear();
+            const viewMonth = currentCalendarDate.getMonth();
+            let monthCost = 0;
+            let monthDrinks = 0;
+
+            Object.keys(database).forEach(dateStr => {
+                const d = new Date(dateStr);
+                if (d.getFullYear() === viewYear && d.getMonth() === viewMonth) {
+                    if (database[dateStr].status !== "Dry") {
+                        monthCost += Number(database[dateStr].cost || 0);
+                        monthDrinks += Number(database[dateStr].amount || 0);
+                    }
+                }
+            });
+
+            const msgElement = document.getElementById('praiseMessage');
+            
+            // Insight assignment logic
+            if (sortedDates.length === 0) {
+                msgElement.textContent = "Welcome! Start recording entries above to see your customized habit breakdowns.";
+            } else if (monthDrinks === 0) {
+                msgElement.textContent = "🏆 Flawless! You haven't had a single drink this month. Your body and wallet are thanking you!";
+            } else if (monthCost > 5000) {
+                msgElement.textContent = `💸 Wallet Alert: You have spent ¥${monthCost.toLocaleString()} on alcohol this month. Adding two more 'Dry' days this week could save you some serious yen!`;
+            } else if (currentStreak >= 3) {
+                msgElement.textContent = `🔥 Great pacing! You are on a ${currentStreak}-day dry streak. Keep it going to set a new personal record!`;
+            } else {
+                msgElement.textContent = "📈 Consistency check: Remember to log your days honestly. Even small trims to your weekly totals pay off over time!";
+            }
+        }
+
+        function updateDashboardData() {
+            const database = JSON.parse(localStorage.getItem('alcoholCalendarDB')) || {};
+            const viewYear = currentCalendarDate.getFullYear();
+            const viewMonth = currentCalendarDate.getMonth(); 
+
+            let monthlyTotalDrinks = 0;
+            let monthlyTotalCost = 0;
+
+            let typeCounts = { beer: 0, "サワー": 0, "ハイボール": 0, "酎ハイ": 0, wine: 0 };
+            let weeklyBuckets = [0, 0, 0, 0]; 
+
+            Object.keys(database).forEach(dateStr => {
+                const recordDate = new Date(dateStr);
+                const recYear = recordDate.getFullYear();
+                const recMonth = recordDate.getMonth();
+                const recDay = recordDate.getDate();
+                const record = database[dateStr];
+
+                if (recYear === viewYear && recMonth === viewMonth) {
+                    if (record.status !== "Dry") {
+                        monthlyTotalDrinks += record.amount;
+                        monthlyTotalCost += Number(record.cost || 0);
+
+                        if (recDay <= 7) weeklyBuckets[0] += record.amount;
+                        else if (recDay <= 14) weeklyBuckets[1] += record.amount;
+                        else if (recDay <= 21) weeklyBuckets[2] += record.amount;
+                        else weeklyBuckets[3] += record.amount;
+
+                        if (typeCounts[record.type] !== undefined) {
+                            typeCounts[record.type] += record.amount;
+                        }
+                    }
+                }
+            });
+
+            document.getElementById('monthlyCount').textContent = monthlyTotalDrinks;
+            document.getElementById('monthlyCost').textContent = `¥${monthlyTotalCost.toLocaleString()}`;
+
+            const ctxLine = document.getElementById('lineChart').getContext('2d');
+            if (lineChartInstance) {
+                lineChartInstance.data.datasets[0].data = weeklyBuckets;
+                lineChartInstance.update();
+            } else {
+                lineChartInstance = new Chart(ctxLine, {
+                    type: 'line',
+                    data: {
+                        labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4+'],
+                        datasets: [{
+                            label: 'Total Drinks This Month',
+                            data: weeklyBuckets,
+                            borderColor: '#3498db',
+                            backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                            tension: 0.2,
+                            fill: true
+                        }]
+                    },
+                    options: { responsive: true, scales: { y: { beginAtZero: true } } }
+                });
+            }
+
+            const ctxPie = document.getElementById('pieChart').getContext('2d');
+            const pieDataValues = Object.values(typeCounts);
+            
+            if (pieChartInstance) {
+                pieChartInstance.data.datasets[0].data = pieDataValues;
+                pieChartInstance.update();
+            } else {
+                pieChartInstance = new Chart(ctxPie, {
+                    type: 'pie',
+                    data: {
+                        labels: Object.keys(typeCounts),
+                        datasets: [{
+                            data: pieDataValues,
+                            backgroundColor: ['#e74c3c', '#f1c40f', '#9b59b6', '#1abc9c', '#34495e']
+                        }]
+                    },
+                    options: { responsive: true }
+                });
+            }
+        }
+
+        function renderManagementPanel() {
+            const listContainer = document.getElementById('recordsLogList');
+            listContainer.innerHTML = "";
+            
+            const database = JSON.parse(localStorage.getItem('alcoholCalendarDB')) || {};
+            const viewYear = currentCalendarDate.getFullYear();
+            const viewMonth = currentCalendarDate.getMonth();
+
+            const activeDates = Object.keys(database).filter(dateStr => {
+                const d = new Date(dateStr);
+                return d.getFullYear() === viewYear && d.getMonth() === viewMonth;
+            }).sort();
+
+            if (activeDates.length === 0) {
+                listContainer.innerHTML = `<div class="no-records">No tracked items recorded for this month.</div>`;
+                return;
+            }
+
+            activeDates.forEach(dateStr => {
+                const record = database[dateStr];
+                const itemRow = document.createElement('div');
+                itemRow.className = "record-item";
+
+                let descriptiveString = "";
+                if (record.status === "Dry") {
+                    descriptiveString = `🎉 Dry Day`;
+                } else {
+                    descriptiveString = `${record.status}: ${record.amount} ${record.unit} of ${record.type} (¥${record.cost})`;
+                }
+
+                itemRow.innerHTML = `
+                    <div class="record-info">
+                        <span class="record-date">${dateStr}</span>
+                        <span class="record-details-text">${descriptiveString}</span>
+                    </div>
+                    <div class="action-btns">
+                        <button class="action-btn edit-btn" onclick="triggerEditRecord('${dateStr}')">📝 Edit</button>
+                        <button class="action-btn delete-btn" onclick="triggerDeleteRecord('${dateStr}')">🗑️ Delete</button>
+                    </div>
+                `;
+                listContainer.appendChild(itemRow);
+            });
+        }
+
+        window.triggerDeleteRecord = function(dateStr) {
+            if (confirm(`Are you sure you want to delete the record for ${dateStr}?`)) {
+                let database = JSON.parse(localStorage.getItem('alcoholCalendarDB')) || {};
+                delete database[dateStr]; 
+                localStorage.setItem('alcoholCalendarDB', JSON.stringify(database));
+                
+                flashAlert(`Deleted log entry for ${dateStr}`);
+                renderCalendar(); 
+            }
+        };
+
+        window.triggerEditRecord = function(dateStr) {
+            const database = JSON.parse(localStorage.getItem('alcoholCalendarDB')) || {};
+            const record = database[dateStr];
+
+            if (!record) return;
+
+            document.getElementById('logDate').value = dateStr;
+            document.getElementById(`status-${record.status.toLowerCase()}`).checked = true;
+
+            if (record.status === "Dry") {
+                drinkSection.style.display = 'none';
+            } else {
+                drinkSection.style.display = 'block';
+                document.getElementById('drinkType').value = record.type;
+                document.getElementById('drinkAmount').value = record.amount;
+                document.getElementById('drinkUnit').value = record.unit;
+                document.getElementById('drinkCost').value = record.cost || 0;
+            }
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            flashAlert(`Loaded ${dateStr} values into input card above! Adjust and press Save to overwrite.`);
+        };
+
+        function flashAlert(text) {
+            const alertBox = document.getElementById('alertBox');
+            alertBox.style.display = "block";
+            alertBox.innerHTML = text;
+            setTimeout(() => { alertBox.style.display = 'none'; }, 3500);
+        }
+
+        document.getElementById('prevMonthBtn').addEventListener('click', () => {
+            currentCalendarDate.setMonth(currentCalendarDate.getMonth() - 1);
+            renderCalendar();
+        });
+
+        document.getElementById('nextMonthBtn').addEventListener('click', () => {
+            currentCalendarDate.setMonth(currentCalendarDate.getMonth() + 1);
+            renderCalendar();
+        });
+
+        document.getElementById('loggingForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const selectedDate = document.getElementById('logDate').value;
+            const selectedStatus = document.querySelector('input[name="dailyStatus"]:checked').value;
+            
+            let type = "", amount = 0, unit = "", cost = 0;
+            if (selectedStatus !== "Dry") {
+                type = document.getElementById('drinkType').value;
+                amount = document.getElementById('drinkAmount').value || 1;
+                unit = document.getElementById('drinkUnit').value;
+                cost = document.getElementById('drinkCost').value || 0;
+            }
+
+            let database = JSON.parse(localStorage.getItem('alcoholCalendarDB')) || {};
+            database[selectedDate] = { 
+                status: selectedStatus, 
+                type: type, 
+                amount: Number(amount), 
+                unit: unit, 
+                cost: Number(cost) 
+            };
+            localStorage.setItem('alcoholCalendarDB', JSON.stringify(database));
+
+            flashAlert(`Successfully updated log for ${selectedDate}!`);
+            renderCalendar();
+        });
+
+        renderCalendar();
+    </script>
+</body>
+</html>
